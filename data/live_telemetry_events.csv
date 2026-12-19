@@ -1,0 +1,11 @@
+event_id,dispatch_id,ambulance_id,current_node_id,lat,lon,patient_spo2,patient_hr_bpm,ecg_st_elevation,traffic_alert,target_hospital_id,target_hospital_saturated,expected_action,rule_explanation
+TEL_01,DSP_01,AMB_03,N08,33.5868,-7.6322,95,112,False,NONE,HOSP_01,False,CONTINUE,Normal vitals and clear route; maintain current plan
+TEL_02,DSP_01,AMB_03,N07,33.5815,-7.6165,82,148,True,NONE,HOSP_01,False,ESCALATE_PREALERT_CATHLAB,Belief state breach: SpO2 < 85% and ST-elevation detected
+TEL_03,DSP_01,AMB_03,N07,33.5815,-7.6165,81,151,True,NONE,HOSP_01,True,REROUTE_HOSPITAL_HOSP_02,FOL safety axiom ~Saturated(h) triggers reroute to CHU Ibn Rochd
+TEL_04,DSP_02,AMB_07,N14,33.605,-7.542,96,105,False,ACCIDENT_LANE_CLOSURE,HOSP_06,False,RECOMPUTE_ASTAR_PATH,Road blockage alert updates graph edge weights and triggers A* replan
+TEL_05,DSP_03,AMB_01,N10,33.594,-7.642,77,155,True,NONE,HOSP_04,True,REROUTE_HOSPITAL_HOSP_03,Hôpital El Hassani saturated; reroute cardiac patient to Cheikh Khalifa
+TEL_06,DSP_04,AMB_05,N01,33.5842,-7.6118,97,98,False,NONE,HOSP_01,False,CONTINUE,Patient stable en route
+TEL_07,DSP_05,AMB_09,N15,33.5415,-7.642,84,140,False,NONE,HOSP_03,False,ESCALATE_PRIORITY_OXYGEN,SpO2 dropped to 84%; escalate acuity tier and pre-alert ER
+TEL_08,DSP_06,AMB_02,N11,33.574,-7.644,98,92,False,RUSH_HOUR_CONGESTION,HOSP_02,False,RECOMPUTE_ASTAR_PATH,Congestion multiplier spike triggers alternative A* corridor
+TEL_09,DSP_07,AMB_06,N13,33.5902,-7.5905,96,100,False,NONE,HOSP_05,False,CONTINUE,Vitals within safe thresholds
+TEL_10,DSP_08,AMB_10,N12,33.5705,-7.601,83,144,True,ROAD_BLOCKED_E05,HOSP_01,True,ESCALATE_AND_REROUTE_HOSP_02,Compound trigger: ST-elevation + blocked edge + saturated primary ER

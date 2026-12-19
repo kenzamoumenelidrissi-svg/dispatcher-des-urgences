@@ -1,0 +1,11 @@
+ambulance_id,unit_type,current_node_id,district,lat,lon,status,equipment
+AMB_01,SMUR_ALS,N10,Anfa,33.594,-7.642,AVAILABLE,Defibrillator|Ventilator|ECG_Monitor|Oxygen
+AMB_02,BLS,N10,Anfa,33.594,-7.642,AVAILABLE,Oxygen|Splint|First_Aid
+AMB_03,SMUR_ALS,N08,Maarif,33.5868,-7.6322,AVAILABLE,Defibrillator|Ventilator|ECG_Monitor|Oxygen
+AMB_04,BLS,N08,Maarif,33.5868,-7.6322,EN_ROUTE_SCENE,Oxygen|Splint|First_Aid
+AMB_05,SMUR_ALS,N01,Mers Sultan,33.5842,-7.6118,AVAILABLE,Defibrillator|Ventilator|ECG_Monitor|Oxygen
+AMB_06,BLS,N13,Belvédère,33.5902,-7.5905,AVAILABLE,Oxygen|Splint|First_Aid
+AMB_07,SMUR_ALS,N14,Ain Sebaa,33.605,-7.542,AVAILABLE,Defibrillator|Ventilator|ECG_Monitor|Oxygen
+AMB_08,BLS,N14,Ain Sebaa,33.605,-7.542,TRANSPORTING,Oxygen|Splint|First_Aid
+AMB_09,SMUR_ALS,N15,Sidi Maarouf,33.5415,-7.642,AVAILABLE,Defibrillator|Ventilator|ECG_Monitor|Oxygen
+AMB_10,BLS,N12,Derb Sultan,33.5705,-7.601,AVAILABLE,Oxygen|Splint|First_Aid

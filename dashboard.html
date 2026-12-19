@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Le Dispatcher des Urgences — Casablanca</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #f5f5f2;
+      --surface: #ffffff;
+      --subtle: #efefe9;
+      --border: #e2e2dc;
+      --border-hi: #c8c8bf;
+      --ink: #111827;
+      --ink-2: #4b5563;
+      --ink-3: #6b7280;
+      --red: #dc2626;
+      --red-dk: #b91c1c;
+      --red-bg: #fef2f2;
+      --red-bd: #fecaca;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-bd: #fde68a;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --green-bd: #a7f3d0;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --blue-bd: #bfdbfe;
+      --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.06);
+      --shadow-md: 0 6px 18px rgba(17, 24, 39, 0.12);
+      --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--sans); font-size: 13px; line-height: 1.4;
+    }
+
+    .app { display: flex; flex-direction: column; height: 100vh; min-height: 560px; }
+
+    .topbar {
+      height: 54px; flex-shrink: 0; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; padding: 0 14px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm); z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 7px; background: var(--red);
+      color: #fff; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-text strong { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .brand-text span { display: block; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+
+    .nav {
+      display: flex; align-items: center; gap: 2px; padding: 3px;
+      background: var(--subtle); border: 1px solid var(--border); border-radius: 8px;
+      overflow-x: auto;
+    }
+    .nav-btn {
+      border: none; background: transparent; color: var(--ink-2);
+      font-family: var(--sans); font-size: 11.5px; font-weight: 600;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+    }
+    .nav-btn:hover { color: var(--ink); }
+    .nav-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .clock { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--bg);
+      font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ink-2);
+    }
+    .status-pill.online { background: var(--green-bg); border-color: var(--green-bd); color: #065f46; }
+    .status-pill.offline { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-dk); }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
+    .dot.ok { background: var(--green); }
+    .dot.err { background: var(--red); }
+    .dot.live { background: var(--red); animation: pulse 1.1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, 0); }
+    }
+    @media (max-width: 1080px) { .brand-text span, .clock { display: none; } }
+
+    .workspace {
+      flex: 1; display: grid; grid-template-columns: 420px 1fr;
+      min-height: 0; overflow: hidden;
+    }
+    @media (max-width: 840px) {
+      .app { height: auto; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+      .map-wrap { height: 500px; }
+    }
+
+    .sidebar {
+      background: var(--bg); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 9px 12px; background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .stat { padding: 5px 8px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); }
+    .stat .k { font-size: 9.5px; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+    .stat .v { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 1px; }
+
+    .pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .pane.hidden { display: none; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .label-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--ink-2);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--border-hi);
+      border-radius: 6px; background: var(--surface); color: var(--ink);
+      font-family: var(--sans); font-size: 12.5px;
+    }
+    input.mono, select.mono { font-family: var(--mono); }
+    input:focus, select:focus {
+      outline: none; border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .btn {
+      width: 100%; padding: 8px 10px; border: none; border-radius: 7px;
+      font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dk); }
+    .btn-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-bd); }
+    .btn-blue:hover { background: #dbeafe; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-ink { background: var(--ink); color: #fff; }
+    .btn-ink:hover { background: #1f2937; }
+    .btn-ghost {
+      background: var(--bg); color: var(--ink-2); border: 1px solid var(--border);
+      border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--border-hi); }
+
+    .switch {
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+      user-select: none; font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    }
+    .switch input { display: none; }
+    .switch-track {
+      width: 30px; height: 17px; border-radius: 999px; background: #d1d5db;
+      position: relative; transition: background 0.15s; flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 13px; height: 13px; border-radius: 50%; background: #fff;
+      transition: transform 0.15s;
+    }
+    .switch input:checked + .switch-track { background: var(--red); }
+    .switch.blue input:checked + .switch-track { background: var(--blue); }
+    .switch input:checked + .switch-track::after { transform: translateX(13px); }
+
+    .transcript-box {
+      padding: 9px 10px; border-radius: 7px; background: var(--bg);
+      border: 1px solid var(--border); min-height: 48px;
+      font-size: 12.5px; color: var(--ink); font-style: italic;
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .tag {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px;
+      background: var(--subtle); border: 1px solid var(--border-hi); color: var(--ink-2);
+    }
+    .tag.cat { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue); }
+    .tag.vital { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-dk); }
+
+    .badge {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--ink-2); white-space: nowrap;
+    }
+    .badge.p1 { background: var(--red-bg); color: var(--red-dk); border-color: var(--red-bd); }
+    .badge.p2 { background: var(--amber-bg); color: #92400e; border-color: var(--amber-bd); }
+    .badge.p3 { background: var(--green-bg); color: #065f46; border-color: var(--green-bd); }
+    .badge.p4 { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-bd); }
+
+    .log-list { display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; }
+    .log-item {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 7px 9px; text-align: left; background: var(--bg);
+      border: 1px solid var(--border); border-left: 3.5px solid var(--border-hi);
+      border-radius: 6px; cursor: pointer; font-family: var(--sans);
+    }
+    .log-item.p1 { border-left-color: var(--red); }
+    .log-item.p2 { border-left-color: var(--amber); }
+    .log-item.p3 { border-left-color: var(--green); }
+    .log-item.p4 { border-left-color: var(--blue); }
+    .log-item:hover { background: var(--surface); border-color: var(--border-hi); }
+    .log-item.active { background: var(--surface); border-color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .rank-num { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--ink-3); min-width: 22px; }
+    .log-body { flex: 1; min-width: 0; }
+    .log-body strong { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+    .log-body span {
+      display: block; font-size: 10.5px; color: var(--ink-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .hosp-banner {
+      padding: 10px 12px; border-radius: 8px;
+      background: var(--green-bg); border: 1px solid var(--green-bd);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .hosp-banner.saturated { background: var(--red-bg); border-color: var(--red-bd); }
+    .hosp-banner strong { font-size: 14px; color: var(--ink); }
+    .hosp-banner small { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+
+    .seg { display: flex; gap: 3px; background: var(--subtle); padding: 3px; border-radius: 7px; border: 1px solid var(--border); }
+    .seg button {
+      flex: 1; border: none; background: transparent; padding: 4px 8px;
+      border-radius: 5px; font-size: 11px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+    }
+    .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .kv { padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); }
+    .kv .k { font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--ink-3); }
+    .kv .v { font-family: var(--mono); font-size: 12.5px; font-weight: 700; margin-top: 1px; word-break: break-word; }
+
+    .itin-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+    .step-list { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 17px; }
+    .step-list::before { content: ""; position: absolute; left: 5px; top: 7px; bottom: 7px; width: 2px; background: var(--border-hi); }
+    .step { position: relative; }
+    .step-dot {
+      position: absolute; left: -16px; top: 3px; width: 10px; height: 10px;
+      border-radius: 50%; border: 2px solid #fff;
+    }
+    .step-title { font-size: 11.5px; font-weight: 700; }
+    .step-sub { font-size: 10.5px; color: var(--ink-3); font-family: var(--mono); }
+    .hop {
+      display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
+      padding: 1px 4px; border-radius: 3px; background: var(--surface);
+      border: 1px solid var(--border-hi); margin: 2px 2px 0 0;
+    }
+
+    .error-box {
+      display: none; padding: 7px 9px; border-radius: 6px;
+      background: var(--red-bg); border: 1px solid var(--red-bd);
+      color: var(--red-dk); font-size: 11.5px; font-weight: 500;
+    }
+    .muted { font-size: 11.5px; color: var(--ink-3); margin: 0; }
+    details summary { cursor: pointer; font-size: 11px; font-weight: 600; color: var(--blue); }
+    pre {
+      margin: 5px 0 0; padding: 8px; background: #f8fafc;
+      border: 1px solid var(--border); border-radius: 6px;
+      font-family: var(--mono); font-size: 10.5px; overflow-x: auto; max-height: 180px;
+    }
+
+    .algo-card {
+      padding: 8px 10px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 7px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    }
+    .algo-card.active { background: var(--blue-bg); border-color: var(--blue); }
+    .algo-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .algo-path { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+    .bar-bg { height: 6px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--blue); }
+    .bar-fill.green { background: var(--green); }
+    .bar-fill.amber { background: var(--amber); }
+
+    .map-wrap { position: relative; min-width: 0; min-height: 460px; height: 100%; background: #e5e7eb; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    .map-fallback {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; background: #f1f5f9; z-index: 5;
+    }
+    .route-dash { animation: dashMove 0.85s linear infinite; }
+    @keyframes dashMove { to { stroke-dashoffset: -28; } }
+
+    .map-tools {
+      position: absolute; top: 12px; right: 12px; z-index: 400;
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .map-btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px;
+      border-radius: 7px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.94); color: var(--ink-2);
+      font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-md);
+    }
+    .map-btn i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .map-btn.off { opacity: 0.42; }
+
+    .map-banner {
+      position: absolute; top: 12px; left: 54px; z-index: 400;
+      display: none; align-items: center; gap: 8px; padding: 6px 11px;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.96); box-shadow: var(--shadow-md);
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+    }
+    .map-banner.show { display: inline-flex; }
+
+    .map-itinerary {
+      position: absolute; left: 12px; right: 12px; bottom: 24px; z-index: 400;
+      display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 8px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.97); box-shadow: var(--shadow-md);
+      font-size: 11.5px;
+    }
+    .map-itinerary.show { display: flex; }
+    .mi-tag {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      padding: 2px 6px; border-radius: 4px; color: #fff; margin-right: 4px;
+    }
+    .mi-tag.amber { background: var(--amber); }
+    .mi-tag.red { background: var(--red); }
+    .mi-tag.blue { background: var(--blue); }
+    .mi-nodes { font-family: var(--mono); font-weight: 600; }
+
+    .pin-hub { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2.5px solid var(--blue); }
+    .pin-hosp {
+      width: 24px; height: 24px; border-radius: 6px; background: var(--green);
+      color: #fff; border: 2px solid #fff; display: grid; place-items: center;
+      font-size: 12px; font-weight: 800; box-shadow: 0 2px 8px rgba(5, 150, 105, 0.45);
+    }
+    .pin-hosp.sat { background: var(--red); box-shadow: 0 2px 8px rgba(220, 38, 38, 0.45); }
+    .pin-amb {
+      padding: 2px 5px; border-radius: 4px; background: var(--amber);
+      color: #fff; border: 1.5px solid #fff; font-family: var(--mono);
+      font-size: 9.5px; font-weight: 700; white-space: nowrap;
+    }
+    .pin-step {
+      padding: 1px 4px; border-radius: 3px; background: #111827; color: #fff;
+      font-family: var(--mono); font-size: 9px; font-weight: 700;
+      border: 1px solid #fff; white-space: nowrap;
+    }
+    .pin-incident { position: relative; width: 16px; height: 16px; }
+    .pin-incident-core { position: absolute; inset: 3px; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
+    .pin-incident-ring {
+      position: absolute; inset: -7px; border-radius: 50%;
+      border: 2.5px solid var(--red); animation: radar 1.5s ease-out infinite;
+    }
+    .pin-focus-ring { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--green); background: rgba(5, 150, 105, 0.14); }
+    .pin-focus-ring.amber { border-color: var(--amber); background: rgba(217, 119, 6, 0.14); }
+    @keyframes radar { 0% { transform: scale(0.45); opacity: 0.95; } 100% { transform: scale(1.85); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 14 14" fill="none">
+            <rect x="5.5" y="1" width="3" height="12" rx="0.8" fill="currentColor" />
+            <rect x="1" y="5.5" width="12" height="3" rx="0.8" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>Le Dispatcher des Urgences</strong>
+          <span>Réseau préhospitalier · Casablanca</span>
+        </div>
+      </div>
+
+      <nav class="nav" role="tablist">
+        <button id="nav-calls" class="nav-btn active" type="button" onclick="switchRole('calls')">Appels &amp; Tri</button>
+        <button id="nav-amb" class="nav-btn" type="button" onclick="switchRole('amb')">Ambulancier</button>
+        <button id="nav-hosp" class="nav-btn" type="button" onclick="switchRole('hosp')">Service Urgences</button>
+        <button id="nav-route" class="nav-btn" type="button" onclick="switchRole('route')">Routage</button>
+        <button id="nav-bench" class="nav-btn" type="button" onclick="switchRole('bench')">Benchmarks</button>
+      </nav>
+
+      <div class="top-right">
+        <span id="clock" class="clock">--:--:--</span>
+        <div id="api-pill" class="status-pill">
+          <span id="api-dot" class="dot"></span>
+          <span id="api-text">Connexion...</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="stats">
+          <div class="stat"><div class="k">Nœuds</div><div id="stat-nodes" class="v">-</div></div>
+          <div class="stat"><div class="k">Axes</div><div id="stat-edges" class="v">-</div></div>
+          <div class="stat"><div class="k">Hôpitaux</div><div id="stat-hospitals" class="v">-</div></div>
+          <div class="stat"><div class="k">Unités</div><div id="stat-ambulances" class="v">-</div></div>
+        </div>
+
+        <!-- ROLE 1: AUTOMATIC CALL INTAKE & SORTED QUEUE -->
+        <section id="view-calls" class="pane">
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Réception audio &amp; Whisper serveur</span>
+              <select id="mic-lang" style="width:auto; padding:2px 6px; font-size:11px;">
+                <option value="fr">Français</option>
+                <option value="ar">Darija / Arabe</option>
+                <option value="auto">Auto</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button id="mic-btn" type="button" class="btn btn-red" onclick="toggleMic()">Écouter micro</button>
+              <button id="sim-one-btn" type="button" class="btn btn-blue" onclick="triggerIncomingCall()">Appel entrant (demo)</button>
+            </div>
+            <button id="sim-stream-btn" type="button" class="btn btn-ghost" style="width:100%;" onclick="toggleCallStream()">Démarrer flux continu d'appels</button>
+
+            <div class="field">
+              <label style="display:flex; justify-content:space-between; align-items:center;">
+                <span>Transcription automatique</span>
+                <span id="live-call-status" style="display:inline-flex; align-items:center; gap:5px; font-family:var(--mono); font-size:10px; color:var(--ink-3);">
+                  <span class="dot"></span>En veille
+                </span>
+              </label>
+              <div id="live-transcript" class="transcript-box">Aucun appel actif. Cliquez « Écouter micro » ou « Appel entrant (demo) ».</div>
+            </div>
+
+            <div class="field">
+              <label>Catégorie &amp; symptômes générés automatiquement</label>
+              <div id="live-extracted" class="tag-row"><span class="muted">En attente de transcription…</span></div>
+            </div>
+
+            <div id="calls-error" class="error-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">File triée par état critique</span>
+              <button type="button" class="btn-ghost" onclick="clearAllCalls()">Vider</button>
+            </div>
+            <div id="calls-summary" class="tag-row"></div>
+            <div id="calls-queue" class="log-list">
+              <p class="muted">Les appels transcrits sont classés automatiquement de P1 (critique) à P4.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Détail &amp; itinéraire</span>
+              <span id="call-detail-badge" class="badge">En attente</span>
+            </div>
+            <div id="call-detail" class="muted">Sélectionnez un appel dans la file.</div>
+          </div>
+        </section>
+
+        <!-- ROLE 2: PARAMEDIC (AMBULANCIER) -->
+        <section id="view-amb" class="pane hidden">
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Interface Ambulancier (terrain)</span>
+              <span class="badge" style="background:var(--amber-bg); color:#92400e; border-color:var(--amber-bd);">Saisie constantes</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="amb-unit-select">Unité mobile</label>
+                <select id="amb-unit-select" onchange="onAmbUnitChange()"><option value="AMB_01">AMB_01</option></select>
+              </div>
+              <div class="field">
+                <label for="amb-mission-select">Intervention active</label>
+                <select id="amb-mission-select" onchange="onAmbMissionChange()"><option value="">Aucune mission</option></select>
+              </div>
+            </div>
+
+            <div id="amb-mission-info" class="transcript-box" style="font-style:normal; min-height:auto;">
+              Aucune intervention sélectionnée.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="label-title">Constantes vitales patient</span></div>
+            <form id="amb-form" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="grid-3">
+                <div class="field">
+                  <label for="amb_spo2">SpO2 (%)</label>
+                  <input id="amb_spo2" class="mono" type="number" step="0.5" min="40" max="100" value="84" oninput="updateAmbPreview()" required />
+                </div>
+                <div class="field">
+                  <label for="amb_hr">FC (bpm)</label>
+                  <input id="amb_hr" class="mono" type="number" min="20" max="250" value="136" oninput="updateAmbPreview()" required />
+                </div>
+                <div class="field">
+                  <label for="amb_gcs">Glasgow (/15)</label>
+                  <input id="amb_gcs" class="mono" type="number" min="3" max="15" value="13" oninput="updateAmbPreview()" />
+                </div>
+              </div>
+
+              <div class="grid-3">
+                <div class="field">
+                  <label for="amb_bp_sys">PA Sys (mmHg)</label>
+                  <input id="amb_bp_sys" class="mono" type="number" min="40" max="260" value="95" oninput="updateAmbPreview()" />
+                </div>
+                <div class="field">
+                  <label for="amb_bp_dia">PA Dia (mmHg)</label>
+                  <input id="amb_bp_dia" class="mono" type="number" min="20" max="160" value="60" />
+                </div>
+                <div class="field">
+                  <label for="amb_temp">Temp (°C)</label>
+                  <input id="amb_temp" class="mono" type="number" step="0.1" min="30" max="43" value="37.2" oninput="updateAmbPreview()" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="amb_rr">FR (/min)</label>
+                  <input id="amb_rr" class="mono" type="number" min="4" max="60" value="26" />
+                </div>
+                <div class="field">
+                  <label for="amb_traffic">Alerte trafic</label>
+                  <select id="amb_traffic" class="mono">
+                    <option value="NONE">NONE</option>
+                    <option value="CONGESTION">CONGESTION</option>
+                    <option value="ACCIDENT">ACCIDENT</option>
+                    <option value="ROAD_BLOCKED">ROAD_BLOCKED</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="switch">
+                <input id="amb_st" type="checkbox" onchange="updateAmbPreview()" />
+                <span class="switch-track"></span>
+                <span>Sus-décalage ST (ECG)</span>
+              </label>
+
+              <div class="field">
+                <label>Catégorie &amp; symptômes recalculés auto</label>
+                <div id="amb-auto-preview" class="tag-row"><span class="muted">Sélectionnez une intervention.</span></div>
+              </div>
+
+              <button id="amb-btn" type="submit" class="btn btn-green">Transmettre &amp; re-trier la file</button>
+              <div id="amb-error" class="error-box"></div>
+            </form>
+          </div>
+
+          <div id="amb-feed"></div>
+        </section>
+
+        <!-- ROLE 3: REUSABLE HOSPITAL EMERGENCY MANAGER -->
+        <section id="view-hosp" class="pane hidden">
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Gestionnaire Service Urgences</span>
+              <button type="button" class="btn-ghost" onclick="openHospitalTab()">Ouvrir dans un onglet</button>
+            </div>
+
+            <div class="field">
+              <label for="hosp-select">Établissement affiché (même interface pour tous)</label>
+              <select id="hosp-select" onchange="onHospitalChange()"><option value="HOSP_01">HOSP_01</option></select>
+            </div>
+
+            <div id="hosp-banner" class="hosp-banner">
+              <strong id="hosp-banner-name">Hôpital</strong>
+              <small id="hosp-banner-loc">Localisation : -</small>
+              <label class="switch" style="margin-top:2px;">
+                <input id="hosp-sat-toggle" type="checkbox" onchange="toggleHospitalSat()" />
+                <span class="switch-track"></span>
+                <span id="hosp-sat-label">Service disponible</span>
+              </label>
+            </div>
+            <div id="hosp-error" class="error-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Patients triés (auto)</span>
+              <div id="hosp-counts" class="tag-row"></div>
+            </div>
+            <div class="seg">
+              <button id="hosp-scope-mine" type="button" class="active" onclick="setHospitalScope('mine')">Vers cet hôpital</button>
+              <button id="hosp-scope-all" type="button" onclick="setHospitalScope('all')">Tout le réseau</button>
+            </div>
+            <div id="hosp-queue" class="log-list">
+              <p class="muted">Aucun appel assigné pour l'instant.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="label-title">Dossier patient sélectionné</span></div>
+            <div id="hosp-detail" class="muted">Cliquez un patient dans la file.</div>
+          </div>
+        </section>
+
+        <!-- ROUTING -->
+        <section id="view-route" class="pane hidden">
+          <div class="card">
+            <div class="card-head"><span class="label-title">Comparateur de routes (Module C)</span></div>
+            <form id="route-form" style="display:flex; flex-direction:column; gap:9px;">
+              <div class="grid-2">
+                <div class="field"><label for="route_start">Départ</label><select id="route_start"><option value="N15">N15</option></select></div>
+                <div class="field"><label for="route_goal">Arrivée</label><select id="route_goal"><option value="N01">N01</option></select></div>
+              </div>
+              <div class="field">
+                <label for="route_weight">Poids Weighted A* <span id="weight-val" class="mono">1.5</span></label>
+                <input id="route_weight" type="range" min="1.0" max="5.0" step="0.1" value="1.5" style="accent-color:var(--blue);" oninput="document.getElementById('weight-val').textContent = parseFloat(this.value).toFixed(1)" />
+              </div>
+              <label class="switch blue">
+                <input id="route_rush" type="checkbox" checked />
+                <span class="switch-track"></span>
+                <span>Heure de pointe</span>
+              </label>
+              <button id="route-btn" type="submit" class="btn btn-ink">Comparer les 5 algorithmes</button>
+              <div id="route-error" class="error-box"></div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="label-title">Résultats</span>
+              <button type="button" class="btn-ghost" onclick="clearRoute()">Effacer</button>
+            </div>
+            <div id="route-results" class="muted">Cliquez une ligne après le calcul pour tracer son chemin.</div>
+          </div>
+        </section>
+
+        <!-- BENCHMARKS -->
+        <section id="view-bench" class="pane hidden">
+          <div class="card">
+            <div class="card-head"><span class="label-title">Validation du moteur IA</span></div>
+            <p class="muted">Lance la validation croisée LOOCV (Module A) et le test de télémétrie (Module D).</p>
+            <button id="bench-btn" type="button" class="btn btn-ink" onclick="loadBenchmarks()">Lancer l'évaluation</button>
+            <div id="bench-error" class="error-box"></div>
+            <div id="bench-results" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="map-wrap">
+        <div id="map"></div>
+        <div id="map-fallback" class="map-fallback">
+          Leaflet n'a pas pu charger. Ouvrez <code>http://127.0.0.1:5500/dashboard.html</code> avec une connexion Internet active.
+        </div>
+
+        <div id="map-banner" class="map-banner">
+          <span id="banner-dot" class="dot" style="background:var(--red);"></span>
+          <span id="banner-text"></span>
+        </div>
+
+        <div class="map-tools">
+          <button id="tgl-edges" class="map-btn" type="button" onclick="toggleLayer('edges')"><i style="background:#94a3b8"></i>Axes</button>
+          <button id="tgl-hubs" class="map-btn" type="button" onclick="toggleLayer('hubs')"><i style="background:var(--blue)"></i>Hubs</button>
+          <button id="tgl-hospitals" class="map-btn" type="button" onclick="toggleLayer('hospitals')"><i style="background:var(--green)"></i>Hôpitaux</button>
+          <button id="tgl-ambulances" class="map-btn" type="button" onclick="toggleLayer('ambulances')"><i style="background:var(--amber)"></i>Ambulances</button>
+          <button class="map-btn" type="button" onclick="resetView()">Recentrer</button>
+        </div>
+
+        <div id="map-itinerary" class="map-itinerary"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API_HOST = window.location.hostname || "127.0.0.1";
+    const API_BASE = `http://${API_HOST}:8001`;
+    const WS_URL = `ws://${API_HOST}:8001/ws/dispatch`;
+    const CASA_CENTER = [33.5731, -7.5898];
+
+    const cachedNodes = {};
+    const cachedNodeNames = {};
+    const cachedNodeIds = [];
+    const cachedHospitals = {};
+    const cachedAmbulances = {};
+    const layerState = { edges: true, hubs: true, hospitals: true, ambulances: true };
+
+    let state = { calls: [], seq: 1, hospitalStatus: {}, telFeed: [] };
+    let apiOnline = false;
+    let apiVersion = "";
+    let wsConnected = false;
+    let ws = null;
+    let wsRetry = null;
+
+    let activeCallId = null;
+    let currentRole = "calls";
+    let selectedHospitalId = "";
+    let hospitalScope = "mine";
+    let routeResults = [];
+    let streamTimer = null;
+    let simIndex = 0;
+
+    let micListening = false;
+    let micStream = null;
+    let micCtx = null;
+    let micSource = null;
+    let micProcessor = null;
+    let micGain = null;
+    let pcmChunks = [];
+
+    let map = null, edgesLayer = null, hubsLayer = null, hospitalsLayer = null, ambulancesLayer = null, routeLayer = null;
+
+    const INCOMING_SCRIPTS = [
+      "Allo 3afakom baba tay7 f salon, qalbo kaywje3o bezzaf w maqadrch ytnfes!",
+      "Khouya 3ando crise d'asthme grave f Maarif, kaytsaffar w maqadrch yjbed nafas!",
+      "Accident de moto boulevard Zerktouni, saignement f rejlo mais wa3i.",
+      "Mmi fiha dokha w fomha ma3waj, makatqderch thder mn 10 dqaq.",
+      "Entorse f cheville f terrain, kaymchi b sso3oba, pas de saignement.",
+      "Waj3 rrass w skhana 38.7 mn lbarh, kayterja chwiya.",
+      "Allo douleur thoracique forte f centre ville avec sueurs et palpitations.",
+      "Chute mn droj, douleur au dos et fracture suspectée, patient conscient."
+    ];
+
+    function esc(val) {
+      const m = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+      return String(val ?? "").replace(/[&<>"']/g, ch => m[ch]);
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.display = msg ? "block" : "none";
+      el.textContent = msg || "";
+    }
+
+    function updateApiBadge() {
+      const pill = document.getElementById("api-pill");
+      const dot = document.getElementById("api-dot");
+      const txt = document.getElementById("api-text");
+      if (apiOnline) {
+        pill.className = "status-pill online";
+        dot.className = "dot ok";
+        txt.textContent = `En ligne · v${apiVersion}${wsConnected ? " · WS" : ""}`;
+      } else {
+        pill.className = "status-pill offline";
+        dot.className = "dot err";
+        txt.textContent = "API hors ligne";
+      }
+    }
+
+    function applyServerState(nextState) {
+      state = {
+        calls: Array.isArray(nextState?.calls) ? nextState.calls : [],
+        seq: Number(nextState?.seq) || 1,
+        hospitalStatus: nextState?.hospitalStatus || {},
+        telFeed: Array.isArray(nextState?.telFeed) ? nextState.telFeed : []
+      };
+      renderHospitalPins();
+      refreshAllViews();
+    }
+
+    function connectSocket() {
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+      try {
+        ws = new WebSocket(WS_URL);
+      } catch (e) {
+        wsConnected = false;
+        updateApiBadge();
+        return;
+      }
+      ws.onopen = () => {
+        wsConnected = true;
+        updateApiBadge();
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "state_sync" && msg.state) applyServerState(msg.state);
+        } catch (e) {}
+      };
+      ws.onclose = () => {
+        wsConnected = false;
+        updateApiBadge();
+        clearTimeout(wsRetry);
+        wsRetry = setTimeout(connectSocket, 2000);
+      };
+      ws.onerror = () => {
+        try { ws.close(); } catch (e) {}
+      };
+    }
+
+    async function loadState() {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/state`);
+        if (res.ok) applyServerState(await res.json());
+      } catch (e) {}
+      connectSocket();
+    }
+
+    function setBanner(text, color) {
+      const b = document.getElementById("map-banner");
+      if (!text) { b.classList.remove("show"); return; }
+      document.getElementById("banner-dot").style.background = color || "var(--red)";
+      document.getElementById("banner-text").textContent = text;
+      b.classList.add("show");
+    }
+
+    function setItineraryStrip(html) {
+      const s = document.getElementById("map-itinerary");
+      if (!html) { s.classList.remove("show"); s.innerHTML = ""; return; }
+      s.innerHTML = html;
+      s.classList.add("show");
+    }
+
+    function updateClock() {
+      try {
+        document.getElementById("clock").textContent = new Date().toLocaleTimeString("fr-FR", {
+          timeZone: "Africa/Casablanca", hour12: false
+        });
+      } catch (e) {
+        document.getElementById("clock").textContent = new Date().toTimeString().slice(0, 8);
+      }
+    }
+
+    /* Instant local preview (authoritative NLP runs server-side via Scikit-learn) */
+    function extractClinicalData(transcript, vitals) {
+      const t = String(transcript || "").toLowerCase();
+      const scores = { CARDIAC: 0, RESPIRATORY: 0, NEURO: 0, TRAUMA: 0, GENERAL: 0 };
+      const symptoms = new Set();
+      const vitalSymptoms = new Set();
+
+      const rules = [
+        { cat: "CARDIAC", sym: "chest_pain", re: /qalb|galb|9alb|sder|sdri|sadr|poitrine|thoracique|قلب|صدر/ },
+        { cat: "CARDIAC", sym: "collapse", re: /tay7|taye7|évanoui|evanoui|syncope|malaise|collapse|طاح|سخف/ },
+        { cat: "CARDIAC", sym: "palpitations", re: /palpitation|battement|cardiaque|infarctus|sueurs/ },
+        { cat: "RESPIRATORY", sym: "dyspnea", re: /ytnfes|tnfs|tnafes|nafas|nefs|tkhne9|souffle|respir|étouff|etouff|dyspn|نفس|تنفس|خنق/ },
+        { cat: "RESPIRATORY", sym: "wheezing", re: /asthme|astma|siffl|tsaffar|tirage|الربو/ },
+        { cat: "RESPIRATORY", sym: "cyanosis", re: /cyanose|bleue|bleu|زرق/ },
+        { cat: "NEURO", sym: "slurred_speech", re: /ma3waj|m3waj|thder|yhder|parler|fomha|معوج/ },
+        { cat: "NEURO", sym: "weakness", re: /dokha|dwkha|paralys|avc|faiblesse|دوخة|شلل/ },
+        { cat: "NEURO", sym: "loss_of_consciousness", re: /inconscient|coma|convuls|épi|epi/ },
+        { cat: "TRAUMA", sym: "bleeding", re: /\bdam\b|\bdem\b|saigne|saignement|hémorrag|hemorrag|دم/ },
+        { cat: "TRAUMA", sym: "fracture", re: /fracture|cass|mheress|كسر/ },
+        { cat: "TRAUMA", sym: "trauma", re: /accident|ksida|moto|voiture|tomobil|chute|droj|entorse|bless|كسيدة/ },
+        { cat: "GENERAL", sym: "fever", re: /skhana|fièvre|fievre|harara|سخانة|حرارة/ },
+        { cat: "GENERAL", sym: "headache", re: /rrass|rass|tête|tete|migraine/ },
+        { cat: "GENERAL", sym: "vomiting", re: /terja|vomiss|diarrh|karch|ventre/ },
+        { cat: "GENERAL", sym: "pain", re: /douleur|waj3|wje3|\bmal\b|sso3oba/ }
+      ];
+
+      rules.forEach(r => { if (r.re.test(t)) { scores[r.cat] += 2; symptoms.add(r.sym); } });
+
+      if (vitals) {
+        if (Number.isFinite(vitals.spo2)) {
+          if (vitals.spo2 < 90) { vitalSymptoms.add("severe_hypoxia"); scores.RESPIRATORY += 2; }
+          else if (vitals.spo2 < 94) { vitalSymptoms.add("hypoxia"); scores.RESPIRATORY += 1; }
+        }
+        if (Number.isFinite(vitals.hr)) {
+          if (vitals.hr > 125) vitalSymptoms.add("tachycardia");
+          else if (vitals.hr < 50) vitalSymptoms.add("bradycardia");
+        }
+        if (vitals.st_elevation) { vitalSymptoms.add("st_elevation"); scores.CARDIAC += 5; }
+        if (Number.isFinite(vitals.bp_sys) && vitals.bp_sys < 90) vitalSymptoms.add("hypotension");
+        if (Number.isFinite(vitals.temp) && vitals.temp >= 38.5) { vitalSymptoms.add("fever"); scores.GENERAL += 1; }
+        if (Number.isFinite(vitals.gcs) && vitals.gcs <= 8) { vitalSymptoms.add("coma"); scores.NEURO += 4; }
+      }
+
+      let category = "GENERAL", best = 0;
+      ["CARDIAC", "RESPIRATORY", "NEURO", "TRAUMA", "GENERAL"].forEach(c => {
+        if (scores[c] > best) { best = scores[c]; category = c; }
+      });
+      const all = [...symptoms, ...vitalSymptoms];
+      if (!all.length) all.push("general_malaise");
+      return {
+        clinical_category: category,
+        extracted_symptoms: all.join("|"),
+        transcript_symptoms: [...symptoms],
+        vital_symptoms: [...vitalSymptoms]
+      };
+    }
+
+    function renderAutoTags(containerId, ext) {
+      const el = document.getElementById(containerId);
+      if (!el || !ext) return;
+      const parts = [`<span class="tag cat">${esc(ext.clinical_category)}</span>`];
+      (ext.transcript_symptoms || []).forEach(s => parts.push(`<span class="tag">${esc(s)}</span>`));
+      (ext.vital_symptoms || []).forEach(s => parts.push(`<span class="tag vital">${esc(s)}</span>`));
+      if (!(ext.transcript_symptoms || []).length && !(ext.vital_symptoms || []).length) {
+        parts.push('<span class="tag">general_malaise</span>');
+      }
+      el.innerHTML = parts.join("");
+    }
+
+    function isRushHourNow() {
+      const h = new Date().getHours();
+      return (h >= 7 && h <= 10) || (h >= 17 && h <= 20);
+    }
+
+    function acuityRank(ac) {
+      const m = String(ac || "").match(/P([1-4])/i);
+      return m ? parseInt(m[1], 10) : 9;
+    }
+
+    function acuityCls(ac) {
+      const r = acuityRank(ac);
+      return r <= 4 ? `p${r}` : "p3";
+    }
+
+    function extractScore(data) {
+      const t = data?.triage || {};
+      const v = t.meu_score ?? t.expected_utility ?? t.priority_score ?? t.risk_score ?? t.urgency_score;
+      return typeof v === "number" ? v : -Infinity;
+    }
+
+    function getSortedCalls(list) {
+      return [...list].sort((a, b) => {
+        const ra = acuityRank(a.data?.triage?.recommended_acuity);
+        const rb = acuityRank(b.data?.triage?.recommended_acuity);
+        if (ra !== rb) return ra - rb;
+        const sa = extractScore(a.data), sb = extractScore(b.data);
+        if (sa !== sb) return sb - sa;
+        const aSpo2 = a.vitals?.spo2 ?? 99, bSpo2 = b.vitals?.spo2 ?? 99;
+        if (aSpo2 !== bSpo2) return aSpo2 - bSpo2;
+        return a.seq - b.seq;
+      });
+    }
+
+    function getCallAmb(call) {
+      const d = call?.data?.dispatch || {};
+      return call?.assignedAmb || d.assigned_ambulance_id || d.ambulance_id || d.selected_ambulance?.ambulance_id || "-";
+    }
+
+    function getCallHosp(call) {
+      const d = call?.data?.dispatch || {};
+      return call?.assignedHosp || d.assigned_hospital_id || d.hospital_id || d.selected_hospital?.hospital_id || "-";
+    }
+
+    function nodeText(id) {
+      const name = cachedNodeNames[id];
+      return name && name !== id ? `${id} (${name})` : id;
+    }
+
+    /* Clean 16kHz mono PCM WAV recorder (zero FFmpeg needed on Windows) */
+    function downsampleBuffer(buffer, inputRate, outputRate) {
+      if (outputRate === inputRate) return buffer;
+      const ratio = inputRate / outputRate;
+      const newLen = Math.round(buffer.length / ratio);
+      const out = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const s0 = buffer[idx] ?? 0;
+        const s1 = buffer[idx + 1] ?? s0;
+        out[i] = s0 + (s1 - s0) * frac;
+      }
+      return out;
+    }
+
+    function encodeWav16k(chunks, inputRate) {
+      let total = 0;
+      for (const c of chunks) total += c.length;
+      const merged = new Float32Array(total);
+      let off = 0;
+      for (const c of chunks) { merged.set(c, off); off += c.length; }
+      const samples = downsampleBuffer(merged, inputRate, 16000);
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buf);
+      const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+
+      let pos = 44;
+      for (let i = 0; i < samples.length; i++, pos += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    function cleanupMic() {
+      try { if (micSource) micSource.disconnect(); } catch (e) {}
+      try { if (micProcessor) micProcessor.disconnect(); } catch (e) {}
+      try { if (micGain) micGain.disconnect(); } catch (e) {}
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (micCtx) { try { micCtx.close(); } catch (e) {} }
+      micSource = micProcessor = micGain = micStream = micCtx = null;
+      micListening = false;
+    }
+
+    function setLiveStatus(text, isLive) {
+      document.getElementById("live-call-status").innerHTML =
+        `<span class="dot ${isLive ? "live" : ""}"></span>${esc(text)}`;
+    }
+
+    async function toggleMic() {
+      showError("calls-error", "");
+      const btn = document.getElementById("mic-btn");
+
+      if (micListening) {
+        const rate = micCtx?.sampleRate || 48000;
+        const captured = pcmChunks;
+        pcmChunks = [];
+        cleanupMic();
+
+        btn.disabled = true;
+        btn.textContent = "Transcription Whisper...";
+        setLiveStatus("Transcription serveur...", true);
+
+        try {
+          const wavBlob = encodeWav16k(captured, rate);
+          if (wavBlob.size <= 44 + 3200) throw new Error("Enregistrement trop court. Parlez 2 à 3 secondes.");
+
+          const fd = new FormData();
+          fd.append("file", wavBlob, "call.wav");
+          fd.append("language", document.getElementById("mic-lang").value);
+
+          const tRes = await fetch(`${API_BASE}/api/v1/audio/transcribe`, { method: "POST", body: fd });
+          const tData = await tRes.json();
+          if (!tRes.ok) throw new Error(tData.detail || "Erreur Whisper");
+          if (!tData.transcript) throw new Error("Aucune parole détectée.");
+
+          const node = cachedNodeIds.length ? cachedNodeIds[simIndex++ % cachedNodeIds.length] : "N07";
+          await ingestTranscribedCall(tData.transcript, node, `Whisper (${tData.language_detected})`, tData);
+          setLiveStatus("Transcrit & trié", false);
+        } catch (err) {
+          showError("calls-error", err.message);
+          setLiveStatus("Erreur audio", false);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Écouter micro";
+        }
+        return;
+      }
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        showError("calls-error", "Micro indisponible. Ouvrez http://127.0.0.1:5500/dashboard.html dans Chrome ou Edge.");
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micCtx = new (window.AudioContext || window.webkitAudioContext)();
+        await micCtx.resume();
+        micSource = micCtx.createMediaStreamSource(micStream);
+        micProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+        micGain = micCtx.createGain();
+        micGain.gain.value = 0; // avoids speaker feedback
+        pcmChunks = [];
+
+        micProcessor.onaudioprocess = (ev) => {
+          pcmChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        };
+
+        micSource.connect(micProcessor);
+        micProcessor.connect(micGain);
+        micGain.connect(micCtx.destination);
+
+        micListening = true;
+        btn.textContent = "Arrêter & transcrire";
+        setLiveStatus("Enregistrement...", true);
+        document.getElementById("live-transcript").textContent = "Parlez maintenant… puis cliquez « Arrêter & transcrire ».";
+      } catch (err) {
+        cleanupMic();
+        showError("calls-error", `Micro refusé : ${err.message}`);
+      }
+    }
+
+    async function ingestTranscribedCall(transcript, nodeId, sourceLabel, preExtracted = null) {
+      showError("calls-error", "");
+      let ext = preExtracted;
+      if (!ext) {
+        const nRes = await fetch(`${API_BASE}/api/v1/nlp/extract`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcript })
+        });
+        ext = await nRes.json();
+        if (!nRes.ok) throw new Error(ext.detail || "Erreur NLP");
+      }
+
+      document.getElementById("live-transcript").textContent = transcript;
+      renderAutoTags("live-extracted", ext);
+
+      const callId = `CALL_${String(state.seq).padStart(3, "0")}`;
+      const dRes = await fetch(`${API_BASE}/api/v1/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          call_id: callId,
+          caller_transcript: transcript,
+          extracted_symptoms: ext.extracted_symptoms,
+          reported_spo2: 96,
+          reported_hr_bpm: 84,
+          clinical_category: ext.clinical_category,
+          nearest_node_id: nodeId,
+          rush_hour: isRushHourNow()
+        })
+      });
+      const dispatchData = await dRes.json();
+      if (!dRes.ok) throw new Error(dispatchData.detail || `Erreur HTTP ${dRes.status}`);
+
+      const sRes = await fetch(`${API_BASE}/api/v1/calls`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          call_id: callId,
+          node_id: nodeId,
+          transcript,
+          source: sourceLabel,
+          extracted: ext,
+          dispatch_data: dispatchData
+        })
+      });
+      const saved = await sRes.json();
+      if (!sRes.ok) throw new Error(saved.detail || "Erreur sauvegarde appel");
+      activeCallId = saved.call.id;
+      applyServerState(saved.state);
+      return saved.call;
+    }
+
+    async function triggerIncomingCall() {
+      showError("calls-error", "");
+      const btn = document.getElementById("sim-one-btn");
+      btn.disabled = true;
+
+      const script = INCOMING_SCRIPTS[simIndex % INCOMING_SCRIPTS.length];
+      const node = cachedNodeIds.length ? cachedNodeIds[(simIndex * 2) % cachedNodeIds.length] : "N07";
+      simIndex += 1;
+
+      setLiveStatus(`Appel entrant (${node})`, true);
+      const words = script.split(" ");
+      let shown = "";
+      for (let i = 0; i < words.length; i++) {
+        shown = (shown + " " + words[i]).trim();
+        document.getElementById("live-transcript").textContent = shown;
+        renderAutoTags("live-extracted", extractClinicalData(shown, null));
+        await new Promise(r => setTimeout(r, 70));
+      }
+
+      try {
+        await ingestTranscribedCall(script, node, "Flux audio");
+        setLiveStatus("Transcrit & trié", false);
+      } catch (err) {
+        showError("calls-error", err.message);
+        setLiveStatus("Erreur API", false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function toggleCallStream() {
+      const btn = document.getElementById("sim-stream-btn");
+      if (streamTimer) {
+        clearInterval(streamTimer);
+        streamTimer = null;
+        btn.textContent = "Démarrer flux continu d'appels";
+        return;
+      }
+      triggerIncomingCall();
+      streamTimer = setInterval(() => {
+        if (!micListening && !document.getElementById("sim-one-btn").disabled) triggerIncomingCall();
+      }, 6500);
+      btn.textContent = "Arrêter le flux continu";
+    }
+
+    async function clearAllCalls() {
+      showError("calls-error", "");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/calls/clear`, { method: "POST" });
+        if (!res.ok) throw new Error("Impossible de vider la file.");
+        activeCallId = null;
+        clearRoute();
+      } catch (err) {
+        showError("calls-error", err.message);
+      }
+    }
+
+    function renderCounts(elId, list) {
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      list.forEach(c => {
+        const r = acuityRank(c.data?.triage?.recommended_acuity);
+        if (counts[r] !== undefined) counts[r] += 1;
+      });
+      document.getElementById(elId).innerHTML = [1, 2, 3, 4]
+        .filter(r => counts[r] > 0)
+        .map(r => `<span class="badge p${r}">${counts[r]} P${r}</span>`).join("");
+    }
+
+    function renderQueueList(elId, sorted) {
+      const el = document.getElementById(elId);
+      if (!sorted.length) {
+        el.innerHTML = '<p class="muted">Aucun appel dans cette file.</p>';
+        return;
+      }
+      el.innerHTML = sorted.map((c, idx) => {
+        const ac = c.data?.triage?.recommended_acuity || "-";
+        const cls = acuityCls(ac);
+        const vTxt = c.vitals ? `SpO2 ${c.vitals.spo2}% · FC ${c.vitals.hr}` : "En attente constantes";
+        return `
+          <button type="button" class="log-item ${cls} ${c.id === activeCallId ? "active" : ""}" onclick="selectCall(${c.id})">
+            <span class="rank-num">#${idx + 1}</span>
+            <div class="log-body">
+              <strong>${esc(c.call_id)} · ${esc(c.node_id)} · ${esc(c.extracted.clinical_category)}</strong>
+              <span>${esc(vTxt)} → ${esc(getCallHosp(c))}</span>
+            </div>
+            <span class="badge ${cls}">${esc(ac)}</span>
+          </button>`;
+      }).join("");
+    }
+
+    function normalizePath(val) {
+      if (!val) return null;
+      if (Array.isArray(val) && val.length) return val.map(x => typeof x === "string" ? x : (x?.node_id || x?.id || "")).filter(Boolean);
+      if (typeof val === "object") {
+        const arr = val.path || val.nodes || val.route || val.itinerary;
+        if (Array.isArray(arr) && arr.length) return normalizePath(arr);
+      }
+      return null;
+    }
+
+    function getLegs(call) {
+      const d = call.data?.dispatch || {};
+      const r = call.data?.route || call.data?.routes || {};
+      const amb = getCallAmb(call);
+      const hosp = getCallHosp(call);
+      let toScene = normalizePath(d.route_to_scene || d.to_scene || d.path_to_scene || r.to_scene);
+      let toHosp = normalizePath(d.route_to_hospital || d.to_hospital || d.path_to_hospital || r.to_hospital);
+      const single = normalizePath(d.path || d.route || r.path);
+      if (!toScene && !toHosp && !single) {
+        const aNode = cachedAmbulances[amb]?.nodeId;
+        const hNode = cachedHospitals[hosp]?.nodeId;
+        if (aNode && aNode !== call.node_id) toScene = [aNode, call.node_id];
+        if (hNode && hNode !== call.node_id) toHosp = [call.node_id, hNode];
+      }
+      return { toScene, toHosp, single, amb, hosp };
+    }
+
+    function renderCallDetailHtml(call) {
+      const ac = call.data?.triage?.recommended_acuity || "-";
+      const legs = getLegs(call);
+      const hospName = cachedHospitals[legs.hosp]?.name || legs.hosp;
+      const vBlock = call.vitals
+        ? `SpO2 ${esc(call.vitals.spo2)}% · FC ${esc(call.vitals.hr)} bpm` +
+          (Number.isFinite(call.vitals.bp_sys) ? ` · PA ${esc(call.vitals.bp_sys)}/${esc(call.vitals.bp_dia ?? "-")} ` : "") +
+          (Number.isFinite(call.vitals.temp) ? ` · ${esc(call.vitals.temp)}°C` : "") +
+          (call.vitals.st_elevation ? " · ST+" : "")
+        : "En attente de saisie par l'ambulancier";
+
+      const steps = [];
+      if (legs.toScene) {
+        steps.push(`<div class="step"><span class="step-dot" style="background:var(--amber);"></span><div class="step-title">Approche · ${esc(legs.amb)}</div><div>${legs.toScene.map(n => `<span class="hop">${esc(n)}</span>`).join("")}</div></div>`);
+      }
+      steps.push(`<div class="step"><span class="step-dot" style="background:var(--red);"></span><div class="step-title">Scène · ${esc(call.call_id)} (${esc(ac)})</div><div class="step-sub">${esc(nodeText(call.node_id))}</div></div>`);
+      if (legs.toHosp) {
+        steps.push(`<div class="step"><span class="step-dot" style="background:var(--green);"></span><div class="step-title">Évacuation → ${esc(hospName)}</div><div>${legs.toHosp.map(n => `<span class="hop">${esc(n)}</span>`).join("")}</div></div>`);
+      } else if (legs.single) {
+        steps.push(`<div class="step"><span class="step-dot" style="background:var(--red);"></span><div class="step-title">Trajet</div><div>${legs.single.map(n => `<span class="hop">${esc(n)}</span>`).join("")}</div></div>`);
+      }
+
+      const tags = [
+        `<span class="tag cat">${esc(call.extracted.clinical_category)}</span>`,
+        ...(call.extracted.transcript_symptoms || []).map(s => `<span class="tag">${esc(s)}</span>`),
+        ...(call.extracted.vital_symptoms || []).map(s => `<span class="tag vital">${esc(s)}</span>`)
+      ].join("");
+
+      return `
+        <div class="transcript-box" style="margin-bottom:8px;">« ${esc(call.transcript)} »</div>
+        <div class="tag-row" style="margin-bottom:8px;">${tags}</div>
+        <div class="kv-grid" style="margin-bottom:8px;">
+          <div class="kv"><div class="k">Ambulance</div><div class="v" style="color:var(--amber);">${esc(legs.amb)}</div></div>
+          <div class="kv"><div class="k">Hôpital</div><div class="v" style="color:var(--green);">${esc(legs.hosp)}</div></div>
+        </div>
+        <div class="kv" style="margin-bottom:8px;">
+          <div class="k">Constantes ambulancier</div>
+          <div class="v" style="font-size:11.5px; color:${call.vitals ? "var(--ink)" : "var(--ink-3)"};">${vBlock}</div>
+        </div>
+        <div class="itin-box" style="margin-bottom:8px;"><div class="step-list">${steps.join("")}</div></div>
+        <details><summary>Voir JSON brut</summary><pre>${esc(JSON.stringify(call.data, null, 2))}</pre></details>`;
+    }
+
+    function drawCasedLine(pathNodes, color, animated) {
+      if (!routeLayer) return [];
+      const valid = (pathNodes || []).filter(n => cachedNodes[n]);
+      const pts = valid.map(n => cachedNodes[n]);
+      if (pts.length > 1) {
+        L.polyline(pts, { color: "#fff", weight: 7.5, opacity: 0.92 }).addTo(routeLayer);
+        L.polyline(pts, { color, weight: 4, opacity: 0.95, dashArray: animated ? "9 7" : null, className: animated ? "route-dash" : "" }).addTo(routeLayer);
+      }
+      valid.forEach((id, i) => {
+        if (i === 0 || i === valid.length - 1 || valid.length <= 7) {
+          L.marker(cachedNodes[id], {
+            icon: L.divIcon({ className: "", html: `<div class="pin-step">${esc(id)}</div>`, iconSize: [0, 0], iconAnchor: [-6, 17] }),
+            interactive: false, zIndexOffset: 750
+          }).addTo(routeLayer);
+        }
+      });
+      return pts;
+    }
+
+    function drawCallOnMap(call) {
+      if (!map || !call) return;
+      routeLayer.clearLayers();
+      const legs = getLegs(call);
+      const pts = [];
+      if (legs.toScene) pts.push(...drawCasedLine(legs.toScene, "#d97706", true));
+      if (legs.toHosp) pts.push(...drawCasedLine(legs.toHosp, "#dc2626", true));
+      if (!legs.toScene && !legs.toHosp && legs.single) pts.push(...drawCasedLine(legs.single, "#dc2626", true));
+      const aNode = cachedAmbulances[legs.amb]?.nodeId;
+      const hNode = cachedHospitals[legs.hosp]?.nodeId;
+      if (aNode && cachedNodes[aNode]) {
+        L.marker(cachedNodes[aNode], { icon: L.divIcon({ className: "", html: '<div class="pin-focus-ring amber"></div>', iconSize: [34, 34], iconAnchor: [17, 17] }), interactive: false }).addTo(routeLayer);
+      }
+      if (hNode && cachedNodes[hNode]) {
+        L.marker(cachedNodes[hNode], { icon: L.divIcon({ className: "", html: '<div class="pin-focus-ring"></div>', iconSize: [34, 34], iconAnchor: [17, 17] }), interactive: false }).addTo(routeLayer);
+      }
+      if (cachedNodes[call.node_id]) {
+        L.marker(cachedNodes[call.node_id], {
+          icon: L.divIcon({ className: "", html: '<div class="pin-incident"><div class="pin-incident-ring"></div><div class="pin-incident-core"></div></div>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+          zIndexOffset: 900
+        }).bindTooltip(esc(call.call_id)).addTo(routeLayer);
+        pts.push(cachedNodes[call.node_id]);
+      }
+      if (pts.length > 1) map.fitBounds(pts, { padding: [65, 80] });
+
+      const parts = [];
+      if (legs.toScene) parts.push(`<span><span class="mi-tag amber">Approche</span><span class="mi-nodes">${esc(legs.toScene.join(" → "))}</span></span>`);
+      if (legs.toHosp) parts.push(`<span><span class="mi-tag red">Évacuation</span><span class="mi-nodes">${esc(legs.toHosp.join(" → "))}</span></span>`);
+      if (!legs.toScene && !legs.toHosp && legs.single) parts.push(`<span><span class="mi-tag red">Trajet</span><span class="mi-nodes">${esc(legs.single.join(" → "))}</span></span>`);
+      setItineraryStrip(parts.join(""));
+
+      const ac = call.data?.triage?.recommended_acuity || "-";
+      setBanner(`${call.call_id} · ${ac} · ${legs.amb} → ${legs.hosp}`, ac === "P1" ? "var(--red)" : ac === "P2" ? "var(--amber)" : "var(--green)");
+    }
+
+    function selectCall(id) {
+      activeCallId = id;
+      refreshAllViews();
+    }
+
+    /* Paramedic interface */
+    function readAmbVitalsForm() {
+      const num = (id) => {
+        const v = document.getElementById(id).value;
+        return v === "" ? NaN : parseFloat(v);
+      };
+      return {
+        spo2: num("amb_spo2"),
+        hr: num("amb_hr"),
+        bp_sys: num("amb_bp_sys"),
+        bp_dia: num("amb_bp_dia"),
+        temp: num("amb_temp"),
+        rr: num("amb_rr"),
+        gcs: num("amb_gcs"),
+        st_elevation: document.getElementById("amb_st").checked,
+        traffic_alert: document.getElementById("amb_traffic").value
+      };
+    }
+
+    function refreshAmbulancierView() {
+      const sorted = getSortedCalls(state.calls);
+      const sel = document.getElementById("amb-mission-select");
+      const prev = sel.value;
+      sel.innerHTML = sorted.length
+        ? sorted.map(c => `<option value="${c.id}">${esc(c.call_id)} (${esc(c.node_id)}) · ${esc(c.data?.triage?.recommended_acuity || "-")}</option>`).join("")
+        : '<option value="">Aucune mission</option>';
+
+      if (sorted.some(c => String(c.id) === String(prev))) sel.value = prev;
+      else if (sorted.some(c => c.id === activeCallId)) sel.value = String(activeCallId);
+      else if (sorted.length) sel.value = String(sorted[0].id);
+
+      onAmbMissionChange();
+
+      document.getElementById("amb-feed").innerHTML = state.telFeed.slice(0, 5).map(ev => `
+        <div class="card" style="margin-bottom:8px;">
+          <div class="card-head">
+            <strong style="font-family:var(--mono); font-size:11.5px;">${esc(ev.call_id)} · ${esc(ev.amb_id)}</strong>
+            <span class="badge ${acuityCls(ev.new_acuity)}">${esc(ev.new_acuity)}</span>
+          </div>
+          <p class="muted">${esc(ev.time)} · SpO2 ${esc(ev.vitals.spo2)}% · FC ${esc(ev.vitals.hr)}${ev.vitals.st_elevation ? " · ST+" : ""}</p>
+          <details><summary>Réponse télémétrie</summary><pre>${esc(JSON.stringify(ev.replan, null, 2))}</pre></details>
+        </div>`).join("");
+    }
+
+    function onAmbUnitChange() {
+      const unit = document.getElementById("amb-unit-select").value;
+      const assigned = state.calls.find(c => getCallAmb(c) === unit);
+      if (assigned) {
+        document.getElementById("amb-mission-select").value = String(assigned.id);
+        onAmbMissionChange();
+      }
+    }
+
+    function onAmbMissionChange() {
+      const id = Number(document.getElementById("amb-mission-select").value);
+      const call = state.calls.find(c => c.id === id);
+      const info = document.getElementById("amb-mission-info");
+      if (!call) {
+        info.textContent = "Aucune intervention sélectionnée.";
+        document.getElementById("amb-auto-preview").innerHTML = '<span class="muted">En attente d\'un appel.</span>';
+        return;
+      }
+      info.innerHTML = `<strong>${esc(call.call_id)}</strong> · ${esc(nodeText(call.node_id))}<br>« ${esc(call.transcript)} »`;
+      if (call.assignedAmb && [...document.getElementById("amb-unit-select").options].some(o => o.value === call.assignedAmb)) {
+        document.getElementById("amb-unit-select").value = call.assignedAmb;
+      }
+      updateAmbPreview();
+    }
+
+    function updateAmbPreview() {
+      const id = Number(document.getElementById("amb-mission-select").value);
+      const call = state.calls.find(c => c.id === id);
+      if (!call) return;
+      renderAutoTags("amb-auto-preview", extractClinicalData(call.transcript, readAmbVitalsForm()));
+    }
+
+    document.getElementById("amb-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showError("amb-error", "");
+      const id = Number(document.getElementById("amb-mission-select").value);
+      const call = state.calls.find(c => c.id === id);
+      if (!call) { showError("amb-error", "Aucun appel sélectionné."); return; }
+
+      const btn = document.getElementById("amb-btn");
+      btn.disabled = true;
+      btn.textContent = "Re-triage en cours...";
+
+      const vitals = readAmbVitalsForm();
+      const ambId = document.getElementById("amb-unit-select").value || getCallAmb(call);
+      const targetHosp = getCallHosp(call);
+      const hospSat = Boolean(state.hospitalStatus[targetHosp]?.saturated);
+
+      try {
+        const nRes = await fetch(`${API_BASE}/api/v1/nlp/extract`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcript: call.transcript, vitals })
+        });
+        const updatedExt = await nRes.json();
+        if (!nRes.ok) throw new Error(updatedExt.detail || "Erreur NLP");
+
+        const dRes = await fetch(`${API_BASE}/api/v1/dispatch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            call_id: call.call_id,
+            caller_transcript: call.transcript,
+            extracted_symptoms: updatedExt.extracted_symptoms,
+            reported_spo2: vitals.spo2,
+            reported_hr_bpm: vitals.hr,
+            clinical_category: updatedExt.clinical_category,
+            nearest_node_id: call.node_id,
+            rush_hour: isRushHourNow()
+          })
+        });
+        const newData = await dRes.json();
+        if (!dRes.ok) throw new Error(newData.detail || `Erreur dispatch ${dRes.status}`);
+
+        let replan = {};
+        try {
+          const tRes = await fetch(`${API_BASE}/api/v1/telemetry/replan`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              event_id: `TEL_${Math.floor(Math.random() * 9000 + 1000)}`,
+              dispatch_id: "DSP_01",
+              ambulance_id: ambId,
+              current_node_id: call.node_id,
+              patient_spo2: vitals.spo2,
+              patient_hr_bpm: vitals.hr,
+              ecg_st_elevation: vitals.st_elevation,
+              traffic_alert: vitals.traffic_alert || "NONE",
+              target_hospital_id: targetHosp !== "-" ? targetHosp : "HOSP_01",
+              target_hospital_saturated: hospSat
+            })
+          });
+          if (tRes.ok) replan = await tRes.json();
+        } catch (err) {}
+
+        const uRes = await fetch(`${API_BASE}/api/v1/calls/${encodeURIComponent(call.call_id)}/vitals`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amb_id: ambId,
+            vitals,
+            extracted: updatedExt,
+            dispatch_data: newData,
+            replan
+          })
+        });
+        const updated = await uRes.json();
+        if (!uRes.ok) throw new Error(updated.detail || "Erreur sauvegarde constantes");
+        activeCallId = updated.call.id;
+        applyServerState(updated.state);
+      } catch (err) {
+        showError("amb-error", err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Transmettre & re-trier la file";
+      }
+    });
+
+    /* Hospital Emergency Service Manager (single reusable interface) */
+    function onHospitalChange() {
+      selectedHospitalId = document.getElementById("hosp-select").value;
+      const u = new URL(window.location.href);
+      u.searchParams.set("hospital", selectedHospitalId);
+      try { history.replaceState(null, "", u); } catch (e) {}
+      renderHospitalPins();
+      refreshHospitalView();
+      const hNode = cachedHospitals[selectedHospitalId]?.nodeId;
+      if (map && hNode && cachedNodes[hNode] && currentRole === "hosp") {
+        map.setView(cachedNodes[hNode], 13);
+      }
+    }
+
+    function openHospitalTab() {
+      const hId = document.getElementById("hosp-select").value;
+      window.open(`${window.location.pathname}?role=hosp&hospital=${encodeURIComponent(hId)}`, "_blank");
+    }
+
+    async function toggleHospitalSat() {
+      showError("hosp-error", "");
+      const sat = document.getElementById("hosp-sat-toggle").checked;
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/hospitals/${encodeURIComponent(selectedHospitalId)}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ saturated: sat })
+        });
+        if (!res.ok) throw new Error("Erreur mise à jour hôpital");
+      } catch (err) {
+        showError("hosp-error", err.message);
+        document.getElementById("hosp-sat-toggle").checked = !sat;
+      }
+    }
+
+    function setHospitalScope(scope) {
+      hospitalScope = scope;
+      document.getElementById("hosp-scope-mine").classList.toggle("active", scope === "mine");
+      document.getElementById("hosp-scope-all").classList.toggle("active", scope === "all");
+      refreshHospitalView();
+    }
+
+    function refreshHospitalView() {
+      const h = cachedHospitals[selectedHospitalId];
+      const sat = Boolean(state.hospitalStatus[selectedHospitalId]?.saturated);
+      document.getElementById("hosp-banner").classList.toggle("saturated", sat);
+      document.getElementById("hosp-banner-name").textContent = h?.name || selectedHospitalId || "Hôpital";
+      const coords = h?.nodeId && cachedNodes[h.nodeId] ? cachedNodes[h.nodeId] : null;
+      document.getElementById("hosp-banner-loc").textContent =
+        `${selectedHospitalId || "-"} · ${nodeText(h?.nodeId || "-")}` +
+        (coords ? ` (${coords[0].toFixed(3)}, ${coords[1].toFixed(3)})` : "");
+      document.getElementById("hosp-sat-toggle").checked = sat;
+      document.getElementById("hosp-sat-label").textContent = sat ? "Service saturé" : "Service disponible";
+
+      const filtered = hospitalScope === "mine"
+        ? state.calls.filter(c => getCallHosp(c) === selectedHospitalId)
+        : state.calls;
+      const sorted = getSortedCalls(filtered);
+      renderCounts("hosp-counts", sorted);
+      renderQueueList("hosp-queue", sorted);
+
+      const active = sorted.find(c => c.id === activeCallId) || sorted[0];
+      document.getElementById("hosp-detail").innerHTML = active
+        ? renderCallDetailHtml(active)
+        : '<p class="muted">Aucun patient dans cette vue.</p>';
+    }
+
+    function refreshAllViews() {
+      const sorted = getSortedCalls(state.calls);
+      renderCounts("calls-summary", sorted);
+      renderQueueList("calls-queue", sorted);
+
+      const active = sorted.find(c => c.id === activeCallId) || sorted[0];
+      if (active) {
+        activeCallId = active.id;
+        const ac = active.data?.triage?.recommended_acuity || "-";
+        const badge = document.getElementById("call-detail-badge");
+        badge.textContent = ac;
+        badge.className = `badge ${acuityCls(ac)}`;
+        document.getElementById("call-detail").innerHTML = renderCallDetailHtml(active);
+        if (currentRole === "calls" || currentRole === "amb" || currentRole === "hosp") {
+          drawCallOnMap(active);
+        }
+      } else {
+        document.getElementById("call-detail-badge").textContent = "En attente";
+        document.getElementById("call-detail-badge").className = "badge";
+        document.getElementById("call-detail").innerHTML = '<p class="muted">Aucun appel actif.</p>';
+      }
+
+      refreshAmbulancierView();
+      refreshHospitalView();
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      ["calls", "amb", "hosp", "route", "bench"].forEach(r => {
+        document.getElementById(`view-${r}`).classList.toggle("hidden", r !== role);
+        document.getElementById(`nav-${r}`).classList.toggle("active", r === role);
+      });
+      const u = new URL(window.location.href);
+      u.searchParams.set("role", role);
+      try { history.replaceState(null, "", u); } catch (e) {}
+      if (map) setTimeout(() => map.invalidateSize(), 80);
+      refreshAllViews();
+    }
+
+    function initMap() {
+      if (typeof L === "undefined") {
+        document.getElementById("map-fallback").style.display = "flex";
+        return;
+      }
+      map = L.map("map").setView(CASA_CENTER, 12);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors", maxZoom: 19
+      }).addTo(map);
+      edgesLayer = L.layerGroup().addTo(map);
+      hubsLayer = L.layerGroup().addTo(map);
+      hospitalsLayer = L.layerGroup().addTo(map);
+      ambulancesLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+      window.addEventListener("resize", () => map.invalidateSize());
+    }
+
+    function toggleLayer(name) {
+      if (!map) return;
+      const m = { edges: edgesLayer, hubs: hubsLayer, hospitals: hospitalsLayer, ambulances: ambulancesLayer };
+      layerState[name] = !layerState[name];
+      if (layerState[name]) m[name].addTo(map); else map.removeLayer(m[name]);
+      document.getElementById(`tgl-${name}`).classList.toggle("off", !layerState[name]);
+    }
+
+    function resetView() {
+      if (!map) return;
+      const pts = Object.values(cachedNodes);
+      if (pts.length > 1) map.fitBounds(pts, { padding: [44, 44] });
+      else map.setView(CASA_CENTER, 12);
+    }
+
+    function clearRoute() {
+      if (routeLayer) routeLayer.clearLayers();
+      setBanner(""); setItineraryStrip("");
+    }
+
+    function getCoords(obj, idx) {
+      const lat = Number(obj?.lat ?? obj?.latitude ?? obj?.y);
+      const lon = Number(obj?.lon ?? obj?.lng ?? obj?.longitude ?? obj?.x);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return [lat, lon];
+      return [33.55 + (idx % 5) * 0.015, -7.65 + Math.floor(idx / 5) * 0.025];
+    }
+
+    function fillSelect(id, items, defVal) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = "";
+      items.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.value; opt.textContent = item.label;
+        if (item.value === defVal) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderHospitalPins() {
+      if (!hospitalsLayer) return;
+      hospitalsLayer.clearLayers();
+      Object.values(cachedHospitals).forEach((h, idx) => {
+        const base = cachedNodes[h.nodeId] || getCoords(h, idx);
+        const sat = Boolean(state.hospitalStatus[h.id]?.saturated);
+        L.marker(base, {
+          icon: L.divIcon({ className: "", html: `<div class="pin-hosp ${sat ? "sat" : ""}">H</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+          zIndexOffset: 500
+        }).bindTooltip(`${esc(h.name || h.id)}${sat ? " (Saturé)" : ""}`).addTo(hospitalsLayer);
+      });
+    }
+
+    function renderNetwork(net) {
+      if (!map) return;
+      edgesLayer.clearLayers(); hubsLayer.clearLayers(); ambulancesLayer.clearLayers();
+      cachedNodeIds.length = 0;
+
+      const entries = Array.isArray(net.nodes)
+        ? net.nodes.map((n, i) => [n.node_id || n.id || `N${i + 1}`, n])
+        : Object.entries(net.nodes || {});
+
+      const nodeOpts = [];
+      entries.forEach(([id, info], idx) => {
+        const coords = getCoords(info, idx);
+        cachedNodes[id] = coords; cachedNodeIds.push(id);
+        const rawName = info?.name ?? info?.district ?? info?.quartier ?? info?.label ?? "";
+        cachedNodeNames[id] = rawName;
+        const label = rawName && rawName !== id ? `${id} · ${rawName}` : id;
+        nodeOpts.push({ value: id, label });
+        L.marker(coords, {
+          icon: L.divIcon({ className: "", html: '<div class="pin-hub"></div>', iconSize: [11, 11], iconAnchor: [5.5, 5.5] }),
+          zIndexOffset: 100
+        }).bindTooltip(esc(label)).addTo(hubsLayer);
+      });
+
+      const edges = net.edges || net.roads || net.links || [];
+      if (Array.isArray(edges)) {
+        edges.forEach(e => {
+          const u = Array.isArray(e) ? e[0] : (e.source || e.from || e.from_node || e.start_node || e.u || e.node_a);
+          const v = Array.isArray(e) ? e[1] : (e.target || e.to || e.to_node || e.end_node || e.v || e.node_b);
+          if (cachedNodes[u] && cachedNodes[v]) {
+            L.polyline([cachedNodes[u], cachedNodes[v]], { color: "#64748b", weight: 1.5, opacity: 0.38 }).addTo(edgesLayer);
+          }
+        });
+      }
+
+      if (nodeOpts.length) {
+        fillSelect("route_start", nodeOpts, cachedNodes["N15"] ? "N15" : nodeOpts[nodeOpts.length - 1].value);
+        fillSelect("route_goal", nodeOpts, cachedNodes["N01"] ? "N01" : nodeOpts[0].value);
+        resetView();
+      }
+
+      const hospitals = net.hospitals || [];
+      hospitals.forEach(h => {
+        const id = h.hospital_id || h.id;
+        cachedHospitals[id] = { ...h, id, nodeId: h.node_id || h.nearest_node_id };
+      });
+      if (hospitals.length) {
+        const urlHosp = new URLSearchParams(window.location.search).get("hospital");
+        selectedHospitalId = (urlHosp && cachedHospitals[urlHosp]) ? urlHosp : (hospitals[0].hospital_id || hospitals[0].id);
+        fillSelect("hosp-select", hospitals.map(h => {
+          const id = h.hospital_id || h.id;
+          return { value: id, label: h.name && h.name !== id ? `${id} · ${h.name}` : id };
+        }), selectedHospitalId);
+      }
+      renderHospitalPins();
+
+      const ambulances = net.ambulances || [];
+      ambulances.forEach((a, idx) => {
+        const id = a.ambulance_id || a.id;
+        const nodeId = a.current_node_id || a.node_id || a.base_node_id;
+        cachedAmbulances[id] = { ...a, id, nodeId };
+        const base = cachedNodes[nodeId] || getCoords(a, idx + 3);
+        const angle = idx * 2.39996;
+        const shifted = [base[0] + Math.sin(angle) * 0.0022, base[1] + Math.cos(angle) * 0.0028];
+        L.marker(shifted, {
+          icon: L.divIcon({ className: "", html: `<div class="pin-amb">${esc(String(id).replace("AMB_", "A"))}</div>`, iconSize: [28, 17], iconAnchor: [14, 8.5] }),
+          zIndexOffset: 350
+        }).bindTooltip(`${esc(id)} · ${esc(a.tier || a.type || "Standard")}`).addTo(ambulancesLayer);
+      });
+      if (ambulances.length) {
+        fillSelect("amb-unit-select", ambulances.map(a => {
+          const id = a.ambulance_id || a.id;
+          return { value: id, label: a.tier ? `${id} (${a.tier})` : id };
+        }), ambulances[0].ambulance_id || ambulances[0].id);
+      }
+      refreshAllViews();
+    }
+
+    document.getElementById("route-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showError("route-error", "");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/routing/compare`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            start_node: document.getElementById("route_start").value,
+            goal_node: document.getElementById("route_goal").value,
+            rush_hour: document.getElementById("route_rush").checked,
+            weight: parseFloat(document.getElementById("route_weight").value)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        routeResults = data.results || [];
+        const maxExp = Math.max(1, ...routeResults.map(r => Number(r.nodes_expanded ?? r.expanded_count ?? 0)));
+        document.getElementById("route-results").innerHTML = routeResults.map((r, i) => {
+          const name = r.algorithm || r.name || `Algo ${i + 1}`;
+          const cost = r.total_cost ?? r.cost ?? "-";
+          const exp = Number(r.nodes_expanded ?? r.expanded_count ?? 0);
+          return `
+            <div class="algo-card" data-idx="${i}" onclick="showAlgo(${i})" style="margin-bottom:6px;">
+              <div class="algo-top"><span>${esc(name)}</span><span class="mono">${esc(typeof cost === "number" ? cost.toFixed(2) : cost)} min · ${exp} nœuds</span></div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, Math.round((exp / maxExp) * 100))}%;"></div></div>
+              <div class="algo-path">${esc((r.path || []).join(" → "))}</div>
+            </div>`;
+        }).join("");
+        if (routeResults.length) showAlgo(0);
+      } catch (err) {
+        showError("route-error", err.message);
+      }
+    });
+
+    function showAlgo(idx) {
+      const r = routeResults[idx];
+      if (!r) return;
+      document.querySelectorAll(".algo-card").forEach(el => el.classList.toggle("active", Number(el.dataset.idx) === idx));
+      const path = r.path || [];
+      if (map) {
+        routeLayer.clearLayers();
+        const pts = drawCasedLine(path, "#2563eb", true);
+        if (pts.length > 1) map.fitBounds(pts, { padding: [65, 80] });
+      }
+      setItineraryStrip(`<span><span class="mi-tag blue">${esc(r.algorithm || r.name)}</span><span class="mi-nodes">${esc(path.join(" → "))}</span></span>`);
+      setBanner(`${r.algorithm || r.name} · ${path.length} hubs`, "var(--blue)");
+    }
+
+    async function loadBenchmarks() {
+      showError("bench-error", "");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/benchmarks`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+        const a = d.module_a_loocv, m = d.module_d_telemetry;
+        document.getElementById("bench-results").innerHTML = `
+          <div class="kv"><div class="k">Module A · MEU (LOOCV)</div><div class="v">${esc(a.meu_accuracy_pct)}%</div><div class="bar-bg" style="margin-top:4px;"><div class="bar-fill green" style="width:${a.meu_accuracy_pct}%;"></div></div></div>
+          <div class="kv"><div class="k">Module A · MAP</div><div class="v">${esc(a.map_accuracy_pct)}%</div><div class="bar-bg" style="margin-top:4px;"><div class="bar-fill" style="width:${a.map_accuracy_pct}%;"></div></div></div>
+          <div class="kv"><div class="k">Sous-triage critique P1</div><div class="v" style="color:${a.p1_critical_under_triage_count === 0 ? "var(--green)" : "var(--red)"};">${esc(a.p1_critical_under_triage_count)}</div></div>
+          <div class="kv"><div class="k">Module D · Télémétrie</div><div class="v">${esc(m.accuracy_pct)}% (${esc(m.exact_matches)}/${esc(m.total_events)})</div><div class="bar-bg" style="margin-top:4px;"><div class="bar-fill amber" style="width:${m.accuracy_pct}%;"></div></div></div>`;
+      } catch (err) {
+        showError("bench-error", err.message);
+      }
+    }
+
+    async function loadApi() {
+      try {
+        const hRes = await fetch(`${API_BASE}/health`);
+        if (!hRes.ok) throw new Error();
+        const h = await hRes.json();
+        apiOnline = true;
+        apiVersion = h.milestone;
+        updateApiBadge();
+        document.getElementById("stat-nodes").textContent = h.network_nodes;
+        document.getElementById("stat-edges").textContent = h.network_edges;
+        document.getElementById("stat-hospitals").textContent = h.hospitals;
+        document.getElementById("stat-ambulances").textContent = h.ambulances;
+
+        const nRes = await fetch(`${API_BASE}/api/v1/network`);
+        if (nRes.ok) renderNetwork(await nRes.json());
+      } catch (e) {
+        apiOnline = false;
+        updateApiBadge();
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    initMap();
+    const urlRole = new URLSearchParams(window.location.search).get("role");
+    if (["calls", "amb", "hosp", "route", "bench"].includes(urlRole)) switchRole(urlRole);
+    loadState();
+    loadApi();
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+hospital_id,node_id,hospital_name,district,lat,lon,trauma_level,has_cath_lab,total_er_beds,available_er_beds,is_saturated
+HOSP_01,N01,Hôpital Moulay Youssef,Mers Sultan,33.5842,-7.6118,2,True,14,4,False
+HOSP_02,N02,CHU Ibn Rochd,Quartier des Hôpitaux,33.5731,-7.6205,1,True,28,3,False
+HOSP_03,N03,Hôpital Cheikh Khalifa,Hay Hassani,33.5518,-7.6695,1,True,20,6,False
+HOSP_04,N04,Hôpital El Hassani,Hay Hassani,33.5625,-7.678,2,False,12,0,True
+HOSP_05,N05,Hôpital Mohammed V,Hay Mohammadi,33.5935,-7.568,2,True,16,5,False
+HOSP_06,N06,Hôpital Al Mansour,Sidi Bernoussi,33.612,-7.508,2,True,15,2,False

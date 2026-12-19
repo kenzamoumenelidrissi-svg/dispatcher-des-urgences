@@ -1,0 +1,41 @@
+edge_id,from_node,from_label,from_lat,from_lon,to_node,to_label,to_lat,to_lon,road_name,distance_km,speed_limit_kmh,base_travel_min,rush_hour_factor,is_blocked
+E01,N01,Hôpital Moulay Youssef,33.5842,-7.6118,N07,Rond-Point d'Europe,33.5815,-7.6165,Boulevard Moulay Youssef,0.8,60,0.8,1.35,False
+E02,N07,Rond-Point d'Europe,33.5815,-7.6165,N01,Hôpital Moulay Youssef,33.5842,-7.6118,Boulevard Moulay Youssef,0.8,60,0.8,1.35,False
+E03,N01,Hôpital Moulay Youssef,33.5842,-7.6118,N09,Place des Nations Unies,33.5945,-7.6185,Avenue Hassan II,1.5,60,1.5,1.45,False
+E04,N09,Place des Nations Unies,33.5945,-7.6185,N01,Hôpital Moulay Youssef,33.5842,-7.6118,Avenue Hassan II,1.5,60,1.5,1.45,False
+E05,N01,Hôpital Moulay Youssef,33.5842,-7.6118,N12,Carrefour Derb Sultan,33.5705,-7.601,Rue d'Agadir / Habous,2.1,50,2.52,1.3,False
+E06,N12,Carrefour Derb Sultan,33.5705,-7.601,N01,Hôpital Moulay Youssef,33.5842,-7.6118,Rue d'Agadir / Habous,2.1,50,2.52,1.3,False
+E07,N02,CHU Ibn Rochd,33.5731,-7.6205,N07,Rond-Point d'Europe,33.5815,-7.6165,Rue Tarik Ibn Ziad,1.16,50,1.39,1.4,False
+E08,N07,Rond-Point d'Europe,33.5815,-7.6165,N02,CHU Ibn Rochd,33.5731,-7.6205,Rue Tarik Ibn Ziad,1.16,50,1.39,1.4,False
+E09,N02,CHU Ibn Rochd,33.5731,-7.6205,N11,Carrefour Ghandi / Roudani,33.574,-7.644,Boulevard Ghandi,2.51,60,2.51,1.35,False
+E10,N11,Carrefour Ghandi / Roudani,33.574,-7.644,N02,CHU Ibn Rochd,33.5731,-7.6205,Boulevard Ghandi,2.51,60,2.51,1.35,False
+E11,N02,CHU Ibn Rochd,33.5731,-7.6205,N12,Carrefour Derb Sultan,33.5705,-7.601,Boulevard Anoual,2.1,60,2.1,1.3,False
+E12,N12,Carrefour Derb Sultan,33.5705,-7.601,N02,CHU Ibn Rochd,33.5731,-7.6205,Boulevard Anoual,2.1,60,2.1,1.3,False
+E13,N03,Hôpital Cheikh Khalifa,33.5518,-7.6695,N04,Hôpital El Hassani,33.5625,-7.678,Avenue Principale Hay Hassani,1.64,50,1.97,1.25,False
+E14,N04,Hôpital El Hassani,33.5625,-7.678,N03,Hôpital Cheikh Khalifa,33.5518,-7.6695,Avenue Principale Hay Hassani,1.64,50,1.97,1.25,False
+E15,N03,Hôpital Cheikh Khalifa,33.5518,-7.6695,N15,Technopark / Sidi Maarouf,33.5415,-7.642,Boulevard Abderrahim Bouabid,3.21,70,2.75,1.2,False
+E16,N15,Technopark / Sidi Maarouf,33.5415,-7.642,N03,Hôpital Cheikh Khalifa,33.5518,-7.6695,Boulevard Abderrahim Bouabid,3.21,70,2.75,1.2,False
+E17,N04,Hôpital El Hassani,33.5625,-7.678,N11,Carrefour Ghandi / Roudani,33.574,-7.644,Boulevard Yaacoub El Mansour,3.91,60,3.91,1.35,False
+E18,N11,Carrefour Ghandi / Roudani,33.574,-7.644,N04,Hôpital El Hassani,33.5625,-7.678,Boulevard Yaacoub El Mansour,3.91,60,3.91,1.35,False
+E19,N05,Hôpital Mohammed V,33.5935,-7.568,N13,Gare Casa-Voyageurs,33.5902,-7.5905,Boulevard Ibn Tachfine,2.43,60,2.43,1.4,False
+E20,N13,Gare Casa-Voyageurs,33.5902,-7.5905,N05,Hôpital Mohammed V,33.5935,-7.568,Boulevard Ibn Tachfine,2.43,60,2.43,1.4,False
+E21,N05,Hôpital Mohammed V,33.5935,-7.568,N14,Boulevard Chefchaouni,33.605,-7.542,Boulevard Grande Ceinture,3.14,70,2.69,1.25,False
+E22,N14,Boulevard Chefchaouni,33.605,-7.542,N05,Hôpital Mohammed V,33.5935,-7.568,Boulevard Grande Ceinture,3.14,70,2.69,1.25,False
+E23,N06,Hôpital Al Mansour,33.612,-7.508,N14,Boulevard Chefchaouni,33.605,-7.542,Autoroute Urbaine A3 Est,3.73,90,2.49,1.15,False
+E24,N14,Boulevard Chefchaouni,33.605,-7.542,N06,Hôpital Al Mansour,33.612,-7.508,Autoroute Urbaine A3 Est,3.73,90,2.49,1.15,False
+E25,N07,Rond-Point d'Europe,33.5815,-7.6165,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,Boulevard Zerktouni,1.8,60,1.8,1.55,False
+E26,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,N07,Rond-Point d'Europe,33.5815,-7.6165,Boulevard Zerktouni,1.8,60,1.8,1.55,False
+E27,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,N10,Boulevard d'Anfa / Bourgogne,33.594,-7.642,Boulevard d'Anfa,1.39,60,1.39,1.5,False
+E28,N10,Boulevard d'Anfa / Bourgogne,33.594,-7.642,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,Boulevard d'Anfa,1.39,60,1.39,1.5,False
+E29,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,N11,Carrefour Ghandi / Roudani,33.574,-7.644,Boulevard Bir Anzarane,2.06,50,2.47,1.45,False
+E30,N11,Carrefour Ghandi / Roudani,33.574,-7.644,N08,Twin Center / Bd Zerktouni,33.5868,-7.6322,Boulevard Bir Anzarane,2.06,50,2.47,1.45,False
+E31,N09,Place des Nations Unies,33.5945,-7.6185,N10,Boulevard d'Anfa / Bourgogne,33.594,-7.642,Boulevard Moulay Youssef Ouest,2.5,60,2.5,1.4,False
+E32,N10,Boulevard d'Anfa / Bourgogne,33.594,-7.642,N09,Place des Nations Unies,33.5945,-7.6185,Boulevard Moulay Youssef Ouest,2.5,60,2.5,1.4,False
+E33,N09,Place des Nations Unies,33.5945,-7.6185,N13,Gare Casa-Voyageurs,33.5902,-7.5905,Avenue des F.A.R.,3.03,60,3.03,1.5,False
+E34,N13,Gare Casa-Voyageurs,33.5902,-7.5905,N09,Place des Nations Unies,33.5945,-7.6185,Avenue des F.A.R.,3.03,60,3.03,1.5,False
+E35,N11,Carrefour Ghandi / Roudani,33.574,-7.644,N15,Technopark / Sidi Maarouf,33.5415,-7.642,Route d'El Jadida,4.16,70,3.57,1.3,False
+E36,N15,Technopark / Sidi Maarouf,33.5415,-7.642,N11,Carrefour Ghandi / Roudani,33.574,-7.644,Route d'El Jadida,4.16,70,3.57,1.3,False
+E37,N12,Carrefour Derb Sultan,33.5705,-7.601,N13,Gare Casa-Voyageurs,33.5902,-7.5905,Boulevard Lalla Yacout,2.76,50,3.31,1.4,False
+E38,N13,Gare Casa-Voyageurs,33.5902,-7.5905,N12,Carrefour Derb Sultan,33.5705,-7.601,Boulevard Lalla Yacout,2.76,50,3.31,1.4,False
+E39,N13,Gare Casa-Voyageurs,33.5902,-7.5905,N14,Boulevard Chefchaouni,33.605,-7.542,Autoroute Urbaine A3 Nord,5.5,90,3.67,1.2,False
+E40,N14,Boulevard Chefchaouni,33.605,-7.542,N13,Gare Casa-Voyageurs,33.5902,-7.5905,Autoroute Urbaine A3 Nord,5.5,90,3.67,1.2,False
