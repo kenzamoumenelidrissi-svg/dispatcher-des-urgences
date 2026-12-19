@@ -1,6 +1,6 @@
 # Le Dispatcher des Urgences — Casablanca
 
-Intelligent decision-support system for real-time emergency triage, ambulance dispatch, and prehospital routing for Casablanca's emergency network (.
+Intelligent decision-support system for real-time emergency triage, ambulance dispatch, and prehospital routing for Casablanca's emergency network .
 
 **Team:** Kenza Moumen El Idrissi, Meryem Yaacoubi, Ahlam Traik — 2nd-year Engineering Program, Digital Health Engineering (*Génie Digital en Santé*, GDS2), ESM6ISS / UM6SS (Casablanca)  
 **Academic Supervisor:** Pr. Fatimazahra Benbouazza
